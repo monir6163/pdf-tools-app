@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as DocumentPicker from 'expo-document-picker';
 import * as Haptics from 'expo-haptics';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -34,7 +35,31 @@ import { defaultBaseName } from '@/lib/filename';
 import { formatBytes } from '@/lib/format';
 import { MIN_TOUCH, radius, spacing, useTheme } from '@/theme';
 
+type EditMode = 'all' | 'remove' | 'organize' | 'rotate' | 'pageNumbers' | 'watermark';
+
+const MODE_TITLE_KEY: Record<EditMode, string> = {
+  all: 'tools.edit.title',
+  remove: 'tools.removePages.title',
+  organize: 'tools.organize.title',
+  rotate: 'tools.rotate.title',
+  pageNumbers: 'tools.pageNumbers.title',
+  watermark: 'tools.watermark.title',
+};
+
+const MODE_SUFFIX: Record<EditMode, string> = {
+  all: 'edited',
+  remove: 'removed',
+  organize: 'organized',
+  rotate: 'rotated',
+  pageNumbers: 'numbered',
+  watermark: 'watermarked',
+};
+
 export default function EditPdfScreen() {
+  const { mode: rawMode } = useLocalSearchParams<{ mode?: string }>();
+  const mode: EditMode =
+    rawMode && rawMode in MODE_TITLE_KEY ? (rawMode as EditMode) : 'all';
+
   const { t, i18n } = useTranslation();
   const { colors } = useTheme();
   const { running, progress, run, cancel } = useJobRunner();
@@ -45,12 +70,22 @@ export default function EditPdfScreen() {
   const [pickerOpen, setPickerOpen] = useState(false);
 
   const [watermark, setWatermark] = useState('');
-  const [pageNumbers, setPageNumbers] = useState<PageNumberPosition>('none');
+  const [pageNumbers, setPageNumbers] = useState<PageNumberPosition>(
+    mode === 'pageNumbers' ? 'bottom-center' : 'none',
+  );
   const [overlayText, setOverlayText] = useState('');
   const [overlayPageText, setOverlayPageText] = useState('1');
   const [overlayPos, setOverlayPos] = useState<TextOverlayPosition>('top');
   const [whiteout, setWhiteout] = useState(true);
-  const [fileName, setFileName] = useState(() => defaultBaseName('Edited'));
+  const [fileName, setFileName] = useState(() => defaultBaseName(MODE_SUFFIX[mode]));
+
+  const showPages = mode === 'all' || mode === 'remove' || mode === 'organize' || mode === 'rotate';
+  const allowReorder = mode === 'all' || mode === 'organize';
+  const allowRotate = mode === 'all' || mode === 'organize' || mode === 'rotate';
+  const allowDelete = mode === 'all' || mode === 'organize' || mode === 'remove';
+  const showWatermark = mode === 'all' || mode === 'watermark';
+  const showPageNumbers = mode === 'all' || mode === 'pageNumbers';
+  const showTextOverlay = mode === 'all';
 
   const loadSelected = async (uri: string, name: string, sizeBytes: number) => {
     setInspecting(true);
@@ -58,7 +93,7 @@ export default function EditPdfScreen() {
       const info = await inspectPdf(uri, name);
       setPdf({ uri, name, sizeBytes, pageCount: info.pageCount });
       setPages(Array.from({ length: info.pageCount }, (_, i) => ({ index: i, rotationDelta: 0 })));
-      setFileName(`${name.replace(/\.pdf$/i, '')}_edited`);
+      setFileName(`${name.replace(/\.pdf$/i, '')}_${MODE_SUFFIX[mode]}`);
     } catch (e) {
       const err = e instanceof JobError ? e : new JobError('corrupt', undefined, name);
       Alert.alert(t('errors.title'), t(`errors.${err.code}`, { name: err.fileName ?? name }));
@@ -101,13 +136,23 @@ export default function EditPdfScreen() {
     );
   };
 
+  const rotateAll = () => {
+    setPages((prev) => prev.map((p) => ({ ...p, rotationDelta: (p.rotationDelta + 90) % 360 })));
+    void Haptics.selectionAsync();
+  };
+
   const remove = (idx: number) => {
     if (pages.length <= 1) {
-      Alert.alert(t('tools.edit.title'), t('edit.cantDeleteLast'));
+      Alert.alert(t(MODE_TITLE_KEY[mode]), t('edit.cantDeleteLast'));
       return;
     }
     setPages((prev) => prev.filter((_, i) => i !== idx));
   };
+
+  const canSave =
+    Boolean(pdf && pages.length > 0) &&
+    (mode !== 'watermark' || watermark.trim().length > 0) &&
+    (mode !== 'pageNumbers' || pageNumbers !== 'none');
 
   const handleSave = () => {
     if (!pdf || pages.length === 0) return;
@@ -115,22 +160,24 @@ export default function EditPdfScreen() {
 
     void run(EditPdfService, pdf, {
       pages,
-      watermark: watermark.trim() || undefined,
-      pageNumbers,
-      textOverlay: overlayText.trim()
-        ? {
-            page: targetPage,
-            text: overlayText.trim(),
-            position: overlayPos,
-            whiteout,
-          }
-        : undefined,
-      fileName: fileName || defaultBaseName('Edited'),
+      watermark: showWatermark && watermark.trim() ? watermark.trim() : undefined,
+      pageNumbers: showPageNumbers ? pageNumbers : 'none',
+      textOverlay:
+        showTextOverlay && overlayText.trim()
+          ? {
+              page: targetPage,
+              text: overlayText.trim(),
+              position: overlayPos,
+              whiteout,
+            }
+          : undefined,
+      fileName: fileName || defaultBaseName(MODE_SUFFIX[mode]),
     });
   };
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
+      <Stack.Screen options={{ title: t(MODE_TITLE_KEY[mode]) }} />
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.pickerRow}>
           <Button
@@ -172,133 +219,144 @@ export default function EditPdfScreen() {
               </View>
             </View>
 
-            {/* Pages list: Reorder, Rotate, Delete */}
-            <View
-              style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}
-            >
-              <Text style={[styles.sectionTitle, { color: colors.text }]}>
-                {t('edit.pagesTitle', { count: pages.length })}
-              </Text>
-              <View style={styles.pageList}>
-                {pages.map((p, idx) => (
-                  <View
-                    key={`${p.index}-${idx}`}
-                    style={[
-                      styles.pageRow,
-                      { backgroundColor: colors.background, borderColor: colors.border },
-                    ]}
-                  >
-                    <Text style={[styles.pageLabel, { color: colors.text }]}>
-                      {t('edit.pageLabel', { num: p.index + 1 })}
-                      {p.rotationDelta ? ` (+${p.rotationDelta}°)` : ''}
-                    </Text>
-                    <View style={styles.controls}>
-                      <Pressable
-                        onPress={() => move(idx, -1)}
-                        disabled={idx === 0}
-                        accessibilityLabel={t('common.moveUp')}
-                        style={[styles.iconBtn, idx === 0 && styles.disabled]}
-                      >
-                        <Ionicons name="arrow-up" size={18} color={colors.text} />
-                      </Pressable>
-                      <Pressable
-                        onPress={() => move(idx, 1)}
-                        disabled={idx === pages.length - 1}
-                        accessibilityLabel={t('common.moveDown')}
-                        style={[styles.iconBtn, idx === pages.length - 1 && styles.disabled]}
-                      >
-                        <Ionicons name="arrow-down" size={18} color={colors.text} />
-                      </Pressable>
-                      <Pressable
-                        onPress={() => rotate(idx)}
-                        accessibilityLabel={t('common.rotate')}
-                        style={styles.iconBtn}
-                      >
-                        <Ionicons name="refresh" size={18} color={colors.text} />
-                      </Pressable>
-                      <Pressable
-                        onPress={() => remove(idx)}
-                        accessibilityLabel={t('common.remove')}
-                        style={styles.iconBtn}
-                      >
-                        <Ionicons name="trash-outline" size={18} color={colors.danger} />
-                      </Pressable>
+            {showPages ? (
+              <View
+                style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}
+              >
+                <View style={styles.sectionRow}>
+                  <Text style={[styles.sectionTitle, { color: colors.text }]}>
+                    {t('edit.pagesTitle', { count: pages.length })}
+                  </Text>
+                  {allowRotate ? (
+                    <Button
+                      label={t('edit.rotateAll')}
+                      icon="refresh-outline"
+                      variant="secondary"
+                      onPress={rotateAll}
+                    />
+                  ) : null}
+                </View>
+                <View style={styles.pageList}>
+                  {pages.map((p, idx) => (
+                    <View
+                      key={`${p.index}-${idx}`}
+                      style={[
+                        styles.pageRow,
+                        { backgroundColor: colors.background, borderColor: colors.border },
+                      ]}
+                    >
+                      <Text style={[styles.pageLabel, { color: colors.text }]}>
+                        {t('edit.pageLabel', { num: p.index + 1 })}
+                        {p.rotationDelta ? ` (+${p.rotationDelta}°)` : ''}
+                      </Text>
+                      <View style={styles.controls}>
+                        {allowReorder ? (
+                          <>
+                            <Pressable
+                              onPress={() => move(idx, -1)}
+                              disabled={idx === 0}
+                              accessibilityLabel={t('common.moveUp')}
+                              style={[styles.iconBtn, idx === 0 && styles.disabled]}
+                            >
+                              <Ionicons name="arrow-up" size={18} color={colors.text} />
+                            </Pressable>
+                            <Pressable
+                              onPress={() => move(idx, 1)}
+                              disabled={idx === pages.length - 1}
+                              accessibilityLabel={t('common.moveDown')}
+                              style={[styles.iconBtn, idx === pages.length - 1 && styles.disabled]}
+                            >
+                              <Ionicons name="arrow-down" size={18} color={colors.text} />
+                            </Pressable>
+                          </>
+                        ) : null}
+                        {allowRotate ? (
+                          <Pressable
+                            onPress={() => rotate(idx)}
+                            accessibilityLabel={t('common.rotate')}
+                            style={styles.iconBtn}
+                          >
+                            <Ionicons name="refresh" size={18} color={colors.text} />
+                          </Pressable>
+                        ) : null}
+                        {allowDelete ? (
+                          <Pressable
+                            onPress={() => remove(idx)}
+                            accessibilityLabel={t('common.remove')}
+                            style={styles.iconBtn}
+                          >
+                            <Ionicons name="trash-outline" size={18} color={colors.danger} />
+                          </Pressable>
+                        ) : null}
+                      </View>
                     </View>
+                  ))}
+                </View>
+              </View>
+            ) : null}
+
+            {showWatermark || showPageNumbers ? (
+              <View
+                style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}
+              >
+                {showWatermark ? (
+                  <View style={styles.field}>
+                    <Text style={[styles.label, { color: colors.textMuted }]}>
+                      {t('edit.watermark')}
+                    </Text>
+                    <TextInput
+                      value={watermark}
+                      onChangeText={setWatermark}
+                      placeholder={t('edit.watermarkPlaceholder')}
+                      placeholderTextColor={colors.textMuted}
+                      style={[
+                        styles.input,
+                        {
+                          backgroundColor: colors.background,
+                          borderColor: colors.border,
+                          color: colors.text,
+                        },
+                      ]}
+                    />
                   </View>
-                ))}
-              </View>
-            </View>
+                ) : null}
 
-            {/* Watermark & Page Numbers */}
+                {showPageNumbers ? (
+                  <ChipGroup<PageNumberPosition>
+                    label={t('edit.pageNumbers')}
+                    value={pageNumbers}
+                    onChange={setPageNumbers}
+                    options={
+                      mode === 'pageNumbers'
+                        ? [
+                            { value: 'bottom-center', label: t('edit.pageNumberOpts.center') },
+                            { value: 'bottom-right', label: t('edit.pageNumberOpts.right') },
+                          ]
+                        : [
+                            { value: 'none', label: t('edit.pageNumberOpts.none') },
+                            { value: 'bottom-center', label: t('edit.pageNumberOpts.center') },
+                            { value: 'bottom-right', label: t('edit.pageNumberOpts.right') },
+                          ]
+                    }
+                  />
+                ) : null}
+              </View>
+            ) : null}
+
             <View
               style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}
             >
-              <View style={styles.field}>
-                <Text style={[styles.label, { color: colors.textMuted }]}>
-                  {t('edit.watermark')}
-                </Text>
-                <TextInput
-                  value={watermark}
-                  onChangeText={setWatermark}
-                  placeholder={t('edit.watermarkPlaceholder')}
-                  placeholderTextColor={colors.textMuted}
-                  style={[
-                    styles.input,
-                    {
-                      backgroundColor: colors.background,
-                      borderColor: colors.border,
-                      color: colors.text,
-                    },
-                  ]}
-                />
-              </View>
-
-              <ChipGroup<PageNumberPosition>
-                label={t('edit.pageNumbers')}
-                value={pageNumbers}
-                onChange={setPageNumbers}
-                options={[
-                  { value: 'none', label: t('edit.pageNumberOpts.none') },
-                  { value: 'bottom-center', label: t('edit.pageNumberOpts.center') },
-                  { value: 'bottom-right', label: t('edit.pageNumberOpts.right') },
-                ]}
-              />
-            </View>
-
-            {/* Add Text / Whiteout */}
-            <View
-              style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}
-            >
-              <View style={styles.field}>
-                <Text style={[styles.label, { color: colors.textMuted }]}>
-                  {t('edit.addText')}
-                </Text>
-                <TextInput
-                  value={overlayText}
-                  onChangeText={setOverlayText}
-                  placeholder={t('edit.textPlaceholder')}
-                  placeholderTextColor={colors.textMuted}
-                  style={[
-                    styles.input,
-                    {
-                      backgroundColor: colors.background,
-                      borderColor: colors.border,
-                      color: colors.text,
-                    },
-                  ]}
-                />
-              </View>
-
-              {overlayText.trim().length > 0 ? (
+              {showTextOverlay ? (
                 <>
                   <View style={styles.field}>
                     <Text style={[styles.label, { color: colors.textMuted }]}>
-                      {t('edit.targetPage')}
+                      {t('edit.addText')}
                     </Text>
                     <TextInput
-                      value={overlayPageText}
-                      onChangeText={setOverlayPageText}
-                      keyboardType="number-pad"
+                      value={overlayText}
+                      onChangeText={setOverlayText}
+                      placeholder={t('edit.textPlaceholder')}
+                      placeholderTextColor={colors.textMuted}
                       style={[
                         styles.input,
                         {
@@ -310,23 +368,46 @@ export default function EditPdfScreen() {
                     />
                   </View>
 
-                  <ChipGroup<TextOverlayPosition>
-                    label={t('edit.position')}
-                    value={overlayPos}
-                    onChange={setOverlayPos}
-                    options={[
-                      { value: 'top', label: t('edit.positions.top') },
-                      { value: 'middle', label: t('edit.positions.middle') },
-                      { value: 'bottom', label: t('edit.positions.bottom') },
-                    ]}
-                  />
+                  {overlayText.trim().length > 0 ? (
+                    <>
+                      <View style={styles.field}>
+                        <Text style={[styles.label, { color: colors.textMuted }]}>
+                          {t('edit.targetPage')}
+                        </Text>
+                        <TextInput
+                          value={overlayPageText}
+                          onChangeText={setOverlayPageText}
+                          keyboardType="number-pad"
+                          style={[
+                            styles.input,
+                            {
+                              backgroundColor: colors.background,
+                              borderColor: colors.border,
+                              color: colors.text,
+                            },
+                          ]}
+                        />
+                      </View>
 
-                  <View style={styles.switchRow}>
-                    <Text style={[styles.switchLabel, { color: colors.text }]}>
-                      {t('edit.whiteout')}
-                    </Text>
-                    <Switch value={whiteout} onValueChange={setWhiteout} />
-                  </View>
+                      <ChipGroup<TextOverlayPosition>
+                        label={t('edit.position')}
+                        value={overlayPos}
+                        onChange={setOverlayPos}
+                        options={[
+                          { value: 'top', label: t('edit.positions.top') },
+                          { value: 'middle', label: t('edit.positions.middle') },
+                          { value: 'bottom', label: t('edit.positions.bottom') },
+                        ]}
+                      />
+
+                      <View style={styles.switchRow}>
+                        <Text style={[styles.switchLabel, { color: colors.text }]}>
+                          {t('edit.whiteout')}
+                        </Text>
+                        <Switch value={whiteout} onValueChange={setWhiteout} />
+                      </View>
+                    </>
+                  ) : null}
                 </>
               ) : null}
 
@@ -349,7 +430,12 @@ export default function EditPdfScreen() {
               </View>
             </View>
 
-            <Button label={t('edit.save')} icon="save-outline" onPress={handleSave} />
+            <Button
+              label={t('edit.save')}
+              icon="save-outline"
+              disabled={!canSave}
+              onPress={handleSave}
+            />
           </>
         )}
       </ScrollView>
@@ -382,6 +468,12 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     padding: spacing.lg,
     gap: spacing.md,
+  },
+  sectionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
   },
   sectionTitle: { fontSize: 16, fontWeight: '700' },
   pageList: { gap: spacing.xs },

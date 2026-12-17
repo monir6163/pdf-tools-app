@@ -2,7 +2,21 @@
  * Common Job contract shared by every tool service:
  *   run(input, options, onProgress, signal) -> result
  */
-export type ToolId = 'imageToPdf' | 'pdfToImage' | 'merge' | 'split' | 'compress' | 'scan' | 'edit';
+export type ToolId =
+  | 'imageToPdf'
+  | 'pdfToImage'
+  | 'merge'
+  | 'split'
+  | 'compress'
+  | 'scan'
+  | 'edit'
+  | 'textToPdf'
+  | 'htmlToPdf'
+  | 'crop'
+  | 'repair'
+  | 'sign'
+  | 'redact'
+  | 'forms';
 
 export type ProgressFn = (fraction: number) => void;
 
@@ -10,7 +24,7 @@ export interface OutputFile {
   /** file:// URI of the final output inside the app sandbox */
   uri: string;
   name: string;
-  type: 'pdf' | 'image' | 'zip';
+  type: 'pdf' | 'image' | 'zip' | 'doc';
   sizeBytes: number;
   pageCount?: number;
 }

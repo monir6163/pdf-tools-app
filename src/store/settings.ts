@@ -18,6 +18,9 @@ interface SettingsState {
   completedTasks: number;
   /** Cached entitlement (would come from RevenueCat in production). */
   plan: Plan;
+  /** Optional FastAPI backend URL for server-side PDF tools (e.g. http://192.168.1.5:8000). */
+  apiBaseUrl: string;
+  apiKey: string;
   setTheme: (t: ThemePref) => void;
   setLanguage: (l: string | null) => void;
   setDefaultQuality: (q: Quality) => void;
@@ -26,6 +29,8 @@ interface SettingsState {
   completeOnboarding: () => void;
   incrementCompletedTasks: () => void;
   setPlan: (p: Plan) => void;
+  setApiBaseUrl: (url: string) => void;
+  setApiKey: (key: string) => void;
 }
 
 export const useSettings = create<SettingsState>()(
@@ -39,6 +44,8 @@ export const useSettings = create<SettingsState>()(
       onboardingDone: false,
       completedTasks: 0,
       plan: 'free',
+      apiBaseUrl: '',
+      apiKey: '',
       setTheme: (theme) => set({ theme }),
       setLanguage: (language) => set({ language }),
       setDefaultQuality: (defaultQuality) => set({ defaultQuality }),
@@ -47,11 +54,13 @@ export const useSettings = create<SettingsState>()(
       completeOnboarding: () => set({ onboardingDone: true }),
       incrementCompletedTasks: () => set((s) => ({ completedTasks: s.completedTasks + 1 })),
       setPlan: (plan) => set({ plan }),
+      setApiBaseUrl: (apiBaseUrl) => set({ apiBaseUrl }),
+      setApiKey: (apiKey) => set({ apiKey }),
     }),
     {
       name: 'settings-v1',
       storage: createJSONStorage(() => AsyncStorage),
-      partialize: ({ theme, language, defaultQuality, autoDeleteTemp, analyticsConsent, onboardingDone, completedTasks, plan }) => ({
+      partialize: ({
         theme,
         language,
         defaultQuality,
@@ -60,6 +69,19 @@ export const useSettings = create<SettingsState>()(
         onboardingDone,
         completedTasks,
         plan,
+        apiBaseUrl,
+        apiKey,
+      }) => ({
+        theme,
+        language,
+        defaultQuality,
+        autoDeleteTemp,
+        analyticsConsent,
+        onboardingDone,
+        completedTasks,
+        plan,
+        apiBaseUrl,
+        apiKey,
       }),
     },
   ),

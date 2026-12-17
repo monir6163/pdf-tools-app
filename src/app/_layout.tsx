@@ -79,6 +79,17 @@ export default function RootLayout() {
           <Stack.Screen name="tools/compress" options={{ title: t('tools.compress.title') }} />
           <Stack.Screen name="tools/pdf-to-image" options={{ title: t('tools.pdfToImage.title') }} />
           <Stack.Screen name="tools/edit" options={{ title: t('tools.edit.title') }} />
+          <Stack.Screen name="tools/text-to-pdf" options={{ title: t('tools.textToPdf.title') }} />
+          <Stack.Screen name="tools/html-to-pdf" options={{ title: t('tools.htmlToPdf.title') }} />
+          <Stack.Screen name="tools/crop" options={{ title: t('tools.crop.title') }} />
+          <Stack.Screen name="tools/repair" options={{ title: t('tools.repair.title') }} />
+          <Stack.Screen name="tools/sign" options={{ title: t('tools.sign.title') }} />
+          <Stack.Screen name="tools/redact" options={{ title: t('tools.redact.title') }} />
+          <Stack.Screen name="tools/forms" options={{ title: t('tools.forms.title') }} />
+          <Stack.Screen name="tools/compare" options={{ title: t('tools.compare.title') }} />
+          <Stack.Screen name="tools/cloud-security" options={{ title: '' }} />
+          <Stack.Screen name="tools/cloud-convert" options={{ title: '' }} />
+          <Stack.Screen name="tools/cloud-ai" options={{ title: '' }} />
           <Stack.Screen name="tools/native-stub" options={{ title: '' }} />
         </Stack>
       </SafeAreaProvider>

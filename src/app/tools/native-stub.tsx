@@ -8,19 +8,18 @@ import { Button } from '@/components/Button';
 import { radius, spacing, useTheme } from '@/theme';
 
 export default function NativeStubScreen() {
-  const { tool } = useLocalSearchParams<{ tool?: 'pdfToImage' | 'compress' }>();
+  const { label } = useLocalSearchParams<{ label?: string }>();
   const { t } = useTranslation();
   const { colors } = useTheme();
   const router = useRouter();
 
-  const toolKey = tool === 'compress' ? 'compress' : 'pdfToImage';
-  const title = t(`tools.${toolKey}.title`);
+  const title = label || t('common.comingSoon');
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <Stack.Screen options={{ title }} />
       <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-        <Ionicons name="construct-outline" size={48} color={colors.primary} />
+        <Ionicons name="cloud-outline" size={48} color={colors.primary} />
         <Text style={[styles.title, { color: colors.text }]}>{t('native.title')}</Text>
         <Text style={[styles.body, { color: colors.textMuted }]}>
           {t('native.body', { tool: title })}

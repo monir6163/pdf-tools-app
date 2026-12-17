@@ -61,6 +61,14 @@ export const toolColors = {
   compress: '#C2255C',
   scan: '#0B7285',
   edit: '#D9480F',
+  textToPdf: '#0CA678',
+  htmlToPdf: '#F08C00',
+  crop: '#9C36B5',
+  repair: '#5C940D',
+  sign: '#1864AB',
+  redact: '#343A40',
+  forms: '#862E9C',
+  compare: '#364FC7',
 } as const;
 
 export function useTheme() {

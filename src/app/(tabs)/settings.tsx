@@ -1,14 +1,15 @@
 import Constants from 'expo-constants';
-import React from 'react';
+import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
 import { Button } from '@/components/Button';
 import { ChipGroup } from '@/components/ChipGroup';
+import { getApiBaseUrl, testServerConnection } from '@/core/api/client';
 import { clearCache } from '@/core/storage/tempManager';
 import { SUPPORTED_LANGUAGES } from '@/i18n';
 import { useSettings, type Quality, type ThemePref } from '@/store/settings';
-import { radius, spacing, useTheme } from '@/theme';
+import { MIN_TOUCH, radius, spacing, useTheme } from '@/theme';
 
 export default function SettingsScreen() {
   const { t } = useTranslation();
@@ -20,6 +21,8 @@ export default function SettingsScreen() {
   const autoDeleteTemp = useSettings((s) => s.autoDeleteTemp);
   const analyticsConsent = useSettings((s) => s.analyticsConsent);
   const plan = useSettings((s) => s.plan);
+  const apiBaseUrl = useSettings((s) => s.apiBaseUrl);
+  const apiKey = useSettings((s) => s.apiKey);
 
   const setTheme = useSettings((s) => s.setTheme);
   const setLanguage = useSettings((s) => s.setLanguage);
@@ -27,8 +30,29 @@ export default function SettingsScreen() {
   const setAutoDeleteTemp = useSettings((s) => s.setAutoDeleteTemp);
   const setAnalyticsConsent = useSettings((s) => s.setAnalyticsConsent);
   const setPlan = useSettings((s) => s.setPlan);
+  const setApiBaseUrl = useSettings((s) => s.setApiBaseUrl);
+  const setApiKey = useSettings((s) => s.setApiKey);
+
+  const [testing, setTesting] = useState(false);
 
   const version = Constants.expoConfig?.version ?? '1.0.0';
+
+  const handleTestServer = async () => {
+    setTesting(true);
+    try {
+      const url = apiBaseUrl.trim() || getApiBaseUrl();
+      const caps = await testServerConnection(url);
+      const active = Object.entries(caps)
+        .filter(([, ok]) => ok)
+        .map(([k]) => k.replace(/_/g, ' '))
+        .join(', ');
+      Alert.alert(t('settings.serverConnected'), `${url}\n\n${active || 'OK'}`);
+    } catch (e) {
+      Alert.alert(t('errors.title'), e instanceof Error ? e.message : t('errors.unknown'));
+    } finally {
+      setTesting(false);
+    }
+  };
 
   const handleClearCache = () => {
     clearCache();
@@ -102,6 +126,61 @@ export default function SettingsScreen() {
       </View>
 
       <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+        <Text style={[styles.sectionTitle, { color: colors.text }]}>{t('settings.server')}</Text>
+        <View style={styles.field}>
+          <Text style={[styles.fieldLabel, { color: colors.textMuted }]}>
+            {t('settings.serverUrl')}
+          </Text>
+          <TextInput
+            value={apiBaseUrl}
+            onChangeText={setApiBaseUrl}
+            placeholder={getApiBaseUrl() || 'https://api.yourdomain.com'}
+            placeholderTextColor={colors.textMuted}
+            autoCapitalize="none"
+            autoCorrect={false}
+            keyboardType="url"
+            style={[
+              styles.input,
+              {
+                backgroundColor: colors.background,
+                borderColor: colors.border,
+                color: colors.text,
+              },
+            ]}
+          />
+        </View>
+        <View style={styles.field}>
+          <Text style={[styles.fieldLabel, { color: colors.textMuted }]}>
+            {t('settings.apiKey')}
+          </Text>
+          <TextInput
+            value={apiKey}
+            onChangeText={setApiKey}
+            placeholder="Optional"
+            placeholderTextColor={colors.textMuted}
+            autoCapitalize="none"
+            autoCorrect={false}
+            secureTextEntry
+            style={[
+              styles.input,
+              {
+                backgroundColor: colors.background,
+                borderColor: colors.border,
+                color: colors.text,
+              },
+            ]}
+          />
+        </View>
+        <Button
+          label={t('settings.testServer')}
+          icon="cloud-done-outline"
+          variant="secondary"
+          loading={testing}
+          onPress={() => void handleTestServer()}
+        />
+      </View>
+
+      <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
         <Text style={[styles.sectionTitle, { color: colors.text }]}>{t('settings.plan')}</Text>
         <Text style={[styles.planText, { color: colors.textMuted }]}>
           {plan === 'pro' ? t('settings.planPro') : t('settings.planFree')}
@@ -142,6 +221,15 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   rowLabel: { flex: 1, fontSize: 15 },
+  field: { gap: spacing.xs },
+  fieldLabel: { fontSize: 13, fontWeight: '600' },
+  input: {
+    minHeight: MIN_TOUCH,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    paddingHorizontal: spacing.md,
+    fontSize: 14,
+  },
   planText: { fontSize: 14 },
   version: { fontSize: 12, textAlign: 'center', marginTop: spacing.sm },
 });

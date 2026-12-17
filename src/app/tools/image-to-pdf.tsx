@@ -102,7 +102,7 @@ export default function ImageToPdfScreen() {
 
   const pickFiles = async () => {
     const res = await DocumentPicker.getDocumentAsync({
-      type: ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif'],
+      type: 'image/*',
       multiple: true,
       copyToCacheDirectory: true,
     });

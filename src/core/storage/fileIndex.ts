@@ -10,7 +10,7 @@ export interface FileRecord {
   name: string;
   /** file:// URI inside the app document directory */
   path: string;
-  type: 'pdf' | 'image' | 'zip';
+  type: 'pdf' | 'image' | 'zip' | 'doc';
   sizeBytes: number;
   pageCount?: number;
   createdAt: number;

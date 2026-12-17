@@ -2,6 +2,15 @@ import { PDFDocument } from 'pdf-lib';
 
 import { computePageLayout, pdfLibEngine } from '@/core/engine';
 import { checkMax, getLimits } from '@/core/limits';
+import {
+  comparePdfBytes,
+  cropPdfBytes,
+  fillFormBytes,
+  inspectFormFields,
+  redactPdfBytes,
+  repairPdfBytes,
+  signPdfBytes,
+} from '@/core/engine/advancedPdf';
 import { applyPdfEdits } from '@/core/engine/editPdf';
 
 async function makePdf(pages: number): Promise<Uint8Array> {
@@ -83,5 +92,42 @@ describe('pdfLibEngine merge & split', () => {
     expect(loaded.getPageCount()).toBe(2);
     expect(loaded.getPage(0).getRotation().angle).toBe(90);
     expect(loaded.getPage(1).getRotation().angle).toBe(180);
+  });
+
+  it('crops, repairs, signs, redacts, compares, and fills forms', async () => {
+    const src = await makePdf(2);
+    const controller = new AbortController();
+
+    const cropped = await cropPdfBytes(src, { top: 10, bottom: 10, left: 10, right: 10 }, () => {}, controller.signal);
+    expect(cropped.pageCount).toBe(2);
+
+    const repaired = await repairPdfBytes(src, () => {}, controller.signal);
+    expect(repaired.pageCount).toBe(2);
+
+    const signed = await signPdfBytes(src, { page: 0, position: 'bottom-right', text: 'Monir' }, () => {}, controller.signal);
+    expect(signed.pageCount).toBe(2);
+
+    const redacted = await redactPdfBytes(src, { page: 1, topPct: 20, heightPct: 10 }, () => {}, controller.signal);
+    expect(redacted.pageCount).toBe(2);
+
+    const report = await comparePdfBytes(src, await makePdf(3));
+    expect(report.aPages).toBe(2);
+    expect(report.bPages).toBe(3);
+    expect(report.dimensionDiffs).toHaveLength(1);
+
+    // Form creation, inspection, and filling
+    const formDoc = await PDFDocument.create();
+    const page = formDoc.addPage([300, 300]);
+    const form = formDoc.getForm();
+    const tf = form.createTextField('fullName');
+    tf.addToPage(page, { x: 20, y: 200, width: 150, height: 24 });
+    const formBytes = await formDoc.save();
+
+    const fields = await inspectFormFields(formBytes);
+    expect(fields).toEqual([{ name: 'fullName', type: 'text', value: '' }]);
+
+    const filled = await fillFormBytes(formBytes, { fullName: 'Alice' }, false, () => {}, controller.signal);
+    const after = await inspectFormFields(filled.pdf);
+    expect(after[0].value).toBe('Alice');
   });
 });

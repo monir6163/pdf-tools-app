@@ -20,6 +20,7 @@ const ICON: Record<FileRecord['type'], keyof typeof Ionicons.glyphMap> = {
   pdf: 'document-text-outline',
   zip: 'archive-outline',
   image: 'image-outline',
+  doc: 'document-outline',
 };
 
 export function FileRow({

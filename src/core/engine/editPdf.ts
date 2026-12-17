@@ -94,8 +94,8 @@ export async function applyPdfEdits(
         y: height / 2 - size / 2,
         size,
         font: boldFont,
-        color: rgb(0.5, 0.5, 0.5),
-        opacity: 0.25,
+        color: rgb(0.4, 0.4, 0.45),
+        opacity: 0.35,
         rotate: degrees(35),
       });
     }
