@@ -2,6 +2,7 @@ import { PDFDocument } from 'pdf-lib';
 
 import { computePageLayout, pdfLibEngine } from '@/core/engine';
 import { checkMax, getLimits } from '@/core/limits';
+import { applyPdfEdits } from '@/core/engine/editPdf';
 
 async function makePdf(pages: number): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
@@ -58,5 +59,29 @@ describe('pdfLibEngine merge & split', () => {
     );
     expect(parts).toHaveLength(1);
     expect(await pdfLibEngine.info(parts[0])).toEqual({ pageCount: 4, encrypted: false });
+  });
+
+  it('edits a PDF: reorders, deletes, rotates, and adds watermark + page numbers + whiteout text', async () => {
+    const src = await makePdf(4);
+    const controller = new AbortController();
+    const { pdf, pageCount } = await applyPdfEdits(
+      src,
+      {
+        pages: [
+          { index: 2, rotationDelta: 90 },
+          { index: 0, rotationDelta: 180 },
+        ],
+        watermark: 'CONFIDENTIAL',
+        pageNumbers: 'bottom-center',
+        textOverlay: { page: 1, text: 'Updated Header', position: 'top', whiteout: true },
+      },
+      () => {},
+      controller.signal,
+    );
+    expect(pageCount).toBe(2);
+    const loaded = await PDFDocument.load(pdf);
+    expect(loaded.getPageCount()).toBe(2);
+    expect(loaded.getPage(0).getRotation().angle).toBe(90);
+    expect(loaded.getPage(1).getRotation().angle).toBe(180);
   });
 });

@@ -33,6 +33,7 @@ const es: DeepPartial<Translation> = {
     split: { title: 'Dividir PDF', desc: 'Extrae o divide páginas' },
     compress: { title: 'Comprimir PDF', desc: 'Reduce el tamaño' },
     scan: { title: 'Escanear', desc: 'Escanea con la cámara' },
+    edit: { title: 'Editar PDF', desc: 'Rotar, ordenar, texto y marca de agua' },
   },
   home: {
     greeting: '¿Qué quieres hacer?',

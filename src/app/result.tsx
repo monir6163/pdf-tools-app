@@ -7,11 +7,15 @@ import { Alert, StyleSheet, Text, View } from 'react-native';
 import { Button } from '@/components/Button';
 import { openFile, saveToDevice, shareFile } from '@/core/storage/exportManager';
 import { useFileIndex } from '@/core/storage/fileIndex';
-import { formatBytes } from '@/lib/format';
+import { formatBytes, percentSaved } from '@/lib/format';
 import { radius, spacing, useTheme } from '@/theme';
 
 export default function ResultScreen() {
-  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { id, originalSize, keptOriginal } = useLocalSearchParams<{
+    id?: string;
+    originalSize?: string;
+    keptOriginal?: string;
+  }>();
   const { t, i18n } = useTranslation();
   const { colors } = useTheme();
   const router = useRouter();
@@ -50,6 +54,13 @@ export default function ResultScreen() {
             .filter(Boolean)
             .join(' · ')}
         </Text>
+        {originalSize ? (
+          <Text style={[styles.savings, { color: keptOriginal === '1' ? colors.textMuted : colors.success }]}>
+            {keptOriginal === '1'
+              ? t('result.keptOriginal')
+              : `${t('result.original', { size: formatBytes(Number(originalSize), i18n.language) })} · ${t('result.savedPct', { pct: percentSaved(Number(originalSize), file.sizeBytes) })}`}
+          </Text>
+        ) : null}
       </View>
 
       <View style={styles.actions}>
@@ -93,5 +104,6 @@ const styles = StyleSheet.create({
   title: { fontSize: 22, fontWeight: '800' },
   name: { fontSize: 16, fontWeight: '600', textAlign: 'center' },
   meta: { fontSize: 14 },
+  savings: { fontSize: 13, fontWeight: '600', textAlign: 'center' },
   actions: { gap: spacing.sm, paddingBottom: spacing.lg },
 });

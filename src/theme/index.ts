@@ -60,6 +60,7 @@ export const toolColors = {
   split: '#7048E8',
   compress: '#C2255C',
   scan: '#0B7285',
+  edit: '#D9480F',
 } as const;
 
 export function useTheme() {

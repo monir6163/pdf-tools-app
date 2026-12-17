@@ -24,6 +24,7 @@ const bn: DeepPartial<Translation> = {
     files_other: '{{count}}টি ফাইল',
     outputName: 'ফাইলের নাম',
     pickAnother: 'অন্য ফাইল বাছুন',
+    fromMyFiles: 'আমার ফাইল থেকে',
   },
   tabs: { home: 'হোম', scan: 'স্ক্যান', files: 'ফাইল', settings: 'সেটিংস' },
   tools: {
@@ -33,6 +34,7 @@ const bn: DeepPartial<Translation> = {
     split: { title: 'PDF ভাগ করুন', desc: 'পৃষ্ঠা আলাদা করুন' },
     compress: { title: 'PDF ছোট করুন', desc: 'ফাইলের আকার কমান' },
     scan: { title: 'স্ক্যান', desc: 'ক্যামেরা দিয়ে স্ক্যান' },
+    edit: { title: 'PDF এডিট', desc: 'পেজ ঘোরান, সাজান, টেক্সট ও ওয়াটারমার্ক' },
   },
   home: {
     greeting: 'আপনি কী করতে চান?',

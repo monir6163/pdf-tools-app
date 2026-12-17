@@ -2,7 +2,7 @@
  * Common Job contract shared by every tool service:
  *   run(input, options, onProgress, signal) -> result
  */
-export type ToolId = 'imageToPdf' | 'pdfToImage' | 'merge' | 'split' | 'compress' | 'scan';
+export type ToolId = 'imageToPdf' | 'pdfToImage' | 'merge' | 'split' | 'compress' | 'scan' | 'edit';
 
 export type ProgressFn = (fraction: number) => void;
 
@@ -33,6 +33,7 @@ export type JobErrorCode =
   | 'corrupt'
   | 'emptyFile'
   | 'unsupportedImage'
+  | 'noImages'
   | 'diskFull'
   | 'tooLarge'
   | 'invalidRange'

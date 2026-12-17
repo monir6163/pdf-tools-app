@@ -15,11 +15,13 @@ import {
 
 import { Button } from '@/components/Button';
 import { EmptyState } from '@/components/EmptyState';
+import { MyFilesPickerModal } from '@/components/MyFilesPickerModal';
 import { ProgressModal } from '@/components/ProgressModal';
 import { JobError } from '@/core/jobs/types';
 import { checkMax } from '@/core/limits';
 import { inspectPdf } from '@/core/services/inspect';
 import { MergeService, type PickedPdf } from '@/core/services/mergeService';
+import type { FileRecord } from '@/core/storage/fileIndex';
 import { useJobRunner } from '@/hooks/useJobRunner';
 import { defaultBaseName } from '@/lib/filename';
 import { formatBytes } from '@/lib/format';
@@ -34,19 +36,13 @@ export default function MergeScreen() {
 
   const [pdfs, setPdfs] = useState<PickedPdf[]>([]);
   const [inspecting, setInspecting] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
   const [fileName, setFileName] = useState(() => defaultBaseName('Merged'));
 
   const totalBytes = pdfs.reduce((sum, f) => sum + f.sizeBytes, 0);
 
-  const pickPdfs = async () => {
-    const res = await DocumentPicker.getDocumentAsync({
-      type: 'application/pdf',
-      multiple: true,
-      copyToCacheDirectory: true,
-    });
-    if (res.canceled || !res.assets?.length) return;
-
-    const countCheck = checkMax(plan, 'mergeMaxFiles', pdfs.length + res.assets.length);
+  const addAssets = async (items: { uri: string; name: string; sizeBytes: number }[]) => {
+    const countCheck = checkMax(plan, 'mergeMaxFiles', pdfs.length + items.length);
     if (!countCheck.ok) {
       Alert.alert(
         t('limits.title'),
@@ -55,7 +51,7 @@ export default function MergeScreen() {
       return;
     }
 
-    const incomingBytes = res.assets.reduce((sum, a) => sum + (a.size ?? 0), 0);
+    const incomingBytes = items.reduce((sum, a) => sum + a.sizeBytes, 0);
     const sizeCheck = checkMax(plan, 'mergeMaxTotalBytes', totalBytes + incomingBytes);
     if (!sizeCheck.ok) {
       Alert.alert(
@@ -69,13 +65,13 @@ export default function MergeScreen() {
     const valid: PickedPdf[] = [];
     const errors: string[] = [];
 
-    for (const asset of res.assets) {
+    for (const asset of items) {
       try {
         const info = await inspectPdf(asset.uri, asset.name);
         valid.push({
           uri: asset.uri,
           name: asset.name,
-          sizeBytes: asset.size ?? 0,
+          sizeBytes: asset.sizeBytes,
           pageCount: info.pageCount,
         });
       } catch (e) {
@@ -89,6 +85,26 @@ export default function MergeScreen() {
     if (errors.length > 0) {
       Alert.alert(t('errors.title'), errors.join('\n'));
     }
+  };
+
+  const pickPdfs = async () => {
+    try {
+      const res = await DocumentPicker.getDocumentAsync({
+        type: 'application/pdf',
+        multiple: true,
+        copyToCacheDirectory: true,
+      });
+      if (res.canceled || !res.assets?.length) return;
+      await addAssets(
+        res.assets.map((a) => ({ uri: a.uri, name: a.name, sizeBytes: a.size ?? 0 })),
+      );
+    } catch {
+      Alert.alert(t('errors.title'), t('errors.unknown'));
+    }
+  };
+
+  const pickFromMyFiles = (file: FileRecord) => {
+    void addAssets([{ uri: file.path, name: file.name, sizeBytes: file.sizeBytes }]);
   };
 
   const move = (index: number, delta: -1 | 1) => {
@@ -115,12 +131,22 @@ export default function MergeScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
       <ScrollView contentContainerStyle={styles.content}>
-        <Button
-          label={t('merge.addPdfs')}
-          icon="add-circle-outline"
-          loading={inspecting}
-          onPress={() => void pickPdfs()}
-        />
+        <View style={styles.pickerRow}>
+          <Button
+            label={t('merge.addPdfs')}
+            icon="add-circle-outline"
+            loading={inspecting}
+            onPress={() => void pickPdfs()}
+            style={{ flex: 1 }}
+          />
+          <Button
+            label={t('common.fromMyFiles')}
+            icon="folder-outline"
+            variant="secondary"
+            onPress={() => setPickerOpen(true)}
+            style={{ flex: 1 }}
+          />
+        </View>
 
         {pdfs.length === 0 ? (
           <EmptyState icon="git-merge-outline" message={t('merge.empty')} />
@@ -212,6 +238,11 @@ export default function MergeScreen() {
           </>
         )}
       </ScrollView>
+      <MyFilesPickerModal
+        visible={pickerOpen}
+        onClose={() => setPickerOpen(false)}
+        onSelect={pickFromMyFiles}
+      />
       <ProgressModal visible={running} progress={progress} onCancel={cancel} />
     </View>
   );
@@ -219,6 +250,7 @@ export default function MergeScreen() {
 
 const styles = StyleSheet.create({
   content: { padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xxl },
+  pickerRow: { flexDirection: 'row', gap: spacing.sm },
   list: { gap: spacing.sm },
   item: {
     flexDirection: 'row',

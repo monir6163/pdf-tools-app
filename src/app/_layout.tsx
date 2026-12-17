@@ -76,6 +76,9 @@ export default function RootLayout() {
           />
           <Stack.Screen name="tools/merge" options={{ title: t('tools.merge.title') }} />
           <Stack.Screen name="tools/split" options={{ title: t('tools.split.title') }} />
+          <Stack.Screen name="tools/compress" options={{ title: t('tools.compress.title') }} />
+          <Stack.Screen name="tools/pdf-to-image" options={{ title: t('tools.pdfToImage.title') }} />
+          <Stack.Screen name="tools/edit" options={{ title: t('tools.edit.title') }} />
           <Stack.Screen name="tools/native-stub" options={{ title: '' }} />
         </Stack>
       </SafeAreaProvider>

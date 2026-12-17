@@ -33,8 +33,14 @@ export async function writeOutput(
   return { uri: final.uri, name, type, sizeBytes: final.size ?? bytes.byteLength, pageCount };
 }
 
-/** Reads a picked file, mapping common failures to friendly job errors. */
+/** Reads a picked file, with a fetch() fallback for Android content:// or unencoded URIs. */
 export async function readBytes(uri: string): Promise<Uint8Array> {
-  const f = new File(uri);
-  return f.bytes();
+  try {
+    const f = new File(uri);
+    return await f.bytes();
+  } catch {
+    const res = await fetch(uri);
+    if (!res.ok) throw new Error(`Failed to read file (${res.status})`);
+    return new Uint8Array(await res.arrayBuffer());
+  }
 }

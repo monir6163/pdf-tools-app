@@ -15,12 +15,14 @@ import {
 import { Button } from '@/components/Button';
 import { ChipGroup } from '@/components/ChipGroup';
 import { EmptyState } from '@/components/EmptyState';
+import { MyFilesPickerModal } from '@/components/MyFilesPickerModal';
 import { ProgressModal } from '@/components/ProgressModal';
 import { JobError } from '@/core/jobs/types';
 import { checkMax } from '@/core/limits';
 import { inspectPdf } from '@/core/services/inspect';
 import type { PickedPdf } from '@/core/services/mergeService';
 import { SplitService } from '@/core/services/splitService';
+import type { FileRecord } from '@/core/storage/fileIndex';
 import { useJobRunner } from '@/hooks/useJobRunner';
 import { defaultBaseName } from '@/lib/filename';
 import { formatBytes } from '@/lib/format';
@@ -38,6 +40,7 @@ export default function SplitScreen() {
 
   const [pdf, setPdf] = useState<PickedPdf | null>(null);
   const [inspecting, setInspecting] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
   const [mode, setMode] = useState<SplitMode>('range');
   const [rangeText, setRangeText] = useState('1');
   const [everyNText, setEveryNText] = useState('2');
@@ -46,16 +49,8 @@ export default function SplitScreen() {
 
   const pageCount = pdf?.pageCount ?? 0;
 
-  const pickPdf = async () => {
-    const res = await DocumentPicker.getDocumentAsync({
-      type: 'application/pdf',
-      multiple: false,
-      copyToCacheDirectory: true,
-    });
-    if (res.canceled || !res.assets?.length) return;
-    const asset = res.assets[0];
-
-    const sizeCheck = checkMax(plan, 'splitMaxFileBytes', asset.size ?? 0);
+  const loadSelected = async (uri: string, name: string, sizeBytes: number) => {
+    const sizeCheck = checkMax(plan, 'splitMaxFileBytes', sizeBytes);
     if (!sizeCheck.ok) {
       Alert.alert(
         t('limits.title'),
@@ -66,22 +61,36 @@ export default function SplitScreen() {
 
     setInspecting(true);
     try {
-      const info = await inspectPdf(asset.uri, asset.name);
-      setPdf({
-        uri: asset.uri,
-        name: asset.name,
-        sizeBytes: asset.size ?? 0,
-        pageCount: info.pageCount,
-      });
+      const info = await inspectPdf(uri, name);
+      setPdf({ uri, name, sizeBytes, pageCount: info.pageCount });
       setRangeText(info.pageCount > 1 ? `1-${Math.min(3, info.pageCount)}` : '1');
       setSelectedPages(new Set());
-      setFileName(asset.name.replace(/\.pdf$/i, '') + '_split');
+      setFileName(name.replace(/\.pdf$/i, '') + '_split');
     } catch (e) {
-      const err = e instanceof JobError ? e : new JobError('corrupt', undefined, asset.name);
-      Alert.alert(t('errors.title'), t(`errors.${err.code}`, { name: err.fileName ?? asset.name }));
+      const err = e instanceof JobError ? e : new JobError('corrupt', undefined, name);
+      Alert.alert(t('errors.title'), t(`errors.${err.code}`, { name: err.fileName ?? name }));
     } finally {
       setInspecting(false);
     }
+  };
+
+  const pickPdf = async () => {
+    try {
+      const res = await DocumentPicker.getDocumentAsync({
+        type: 'application/pdf',
+        multiple: false,
+        copyToCacheDirectory: true,
+      });
+      if (res.canceled || !res.assets?.length) return;
+      const asset = res.assets[0];
+      await loadSelected(asset.uri, asset.name, asset.size ?? 0);
+    } catch {
+      Alert.alert(t('errors.title'), t('errors.unknown'));
+    }
+  };
+
+  const pickFromMyFiles = (file: FileRecord) => {
+    void loadSelected(file.path, file.name, file.sizeBytes);
   };
 
   const togglePage = (idx: number) => {
@@ -139,13 +148,23 @@ export default function SplitScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
       <ScrollView contentContainerStyle={styles.content}>
-        <Button
-          label={pdf ? t('common.pickAnother') : t('split.pickPdf')}
-          icon="document-outline"
-          variant={pdf ? 'secondary' : 'primary'}
-          loading={inspecting}
-          onPress={() => void pickPdf()}
-        />
+        <View style={styles.pickerRow}>
+          <Button
+            label={pdf ? t('common.pickAnother') : t('split.pickPdf')}
+            icon="document-outline"
+            variant={pdf ? 'secondary' : 'primary'}
+            loading={inspecting}
+            onPress={() => void pickPdf()}
+            style={{ flex: 1 }}
+          />
+          <Button
+            label={t('common.fromMyFiles')}
+            icon="folder-outline"
+            variant="secondary"
+            onPress={() => setPickerOpen(true)}
+            style={{ flex: 1 }}
+          />
+        </View>
 
         {!pdf ? (
           <EmptyState icon="cut-outline" message={t('split.empty')} />
@@ -322,6 +341,11 @@ export default function SplitScreen() {
           </>
         )}
       </ScrollView>
+      <MyFilesPickerModal
+        visible={pickerOpen}
+        onClose={() => setPickerOpen(false)}
+        onSelect={pickFromMyFiles}
+      />
       <ProgressModal visible={running} progress={progress} onCancel={cancel} />
     </View>
   );
@@ -329,6 +353,7 @@ export default function SplitScreen() {
 
 const styles = StyleSheet.create({
   content: { padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xxl },
+  pickerRow: { flexDirection: 'row', gap: spacing.sm },
   fileCard: {
     flexDirection: 'row',
     alignItems: 'center',

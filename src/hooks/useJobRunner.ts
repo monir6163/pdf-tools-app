@@ -37,7 +37,14 @@ export function useJobRunner() {
         setRunning(false);
         const first = records[0];
         if (first) {
-          router.replace({ pathname: '/result', params: { id: first.id } });
+          const params: Record<string, string> = { id: first.id };
+          if (typeof result.meta?.originalSize === 'number') {
+            params.originalSize = String(result.meta.originalSize);
+          }
+          if (result.meta?.keptOriginal === true) {
+            params.keptOriginal = '1';
+          }
+          router.replace({ pathname: '/result', params });
         }
         return true;
       } catch (e) {

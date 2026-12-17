@@ -10,7 +10,7 @@ import { useFileIndex } from '@/core/storage/fileIndex';
 import { MIN_TOUCH, radius, spacing, toolColors, useTheme } from '@/theme';
 
 interface ToolTile {
-  key: 'imageToPdf' | 'pdfToImage' | 'merge' | 'split' | 'compress' | 'scan';
+  key: 'imageToPdf' | 'pdfToImage' | 'merge' | 'split' | 'compress' | 'scan' | 'edit';
   icon: keyof typeof Ionicons.glyphMap;
   color: string;
   onPress: () => void;
@@ -52,15 +52,19 @@ export default function HomeScreen() {
       key: 'pdfToImage',
       icon: 'image-outline',
       color: toolColors.pdfToImage,
-      onPress: () =>
-        router.push({ pathname: '/tools/native-stub', params: { tool: 'pdfToImage' } }),
+      onPress: () => router.push('/tools/pdf-to-image'),
     },
     {
       key: 'compress',
       icon: 'contract-outline',
       color: toolColors.compress,
-      onPress: () =>
-        router.push({ pathname: '/tools/native-stub', params: { tool: 'compress' } }),
+      onPress: () => router.push('/tools/compress'),
+    },
+    {
+      key: 'edit',
+      icon: 'create-outline',
+      color: toolColors.edit,
+      onPress: () => router.push('/tools/edit'),
     },
   ];
 
